@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { EvidenceList } from "@/components/EvidenceList";
 import type { AskResult } from "@/lib/types";
 
@@ -16,6 +16,14 @@ export default function TanyaPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<AskResult | null>(null);
+  const [quota, setQuota] = useState("");
+
+  useEffect(() => {
+    fetch("/api/quota")
+      .then((r) => r.json())
+      .then((d) => setQuota(`Sisa tanya hari ini: ${d.tanya.remaining} dari ${d.tanya.limit}. Pertanyaan umum dijawab dari FAQ tanpa mengurangi kuota.`))
+      .catch(() => undefined);
+  }, []);
 
   async function submit(text = question) {
     setLoading(true);
@@ -31,6 +39,9 @@ export default function TanyaPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Gagal mencari");
       setResult(data);
+      if (typeof data.quotaRemaining === "number") {
+        setQuota(`Sisa tanya hari ini: ${data.quotaRemaining} dari ${data.quotaLimit}. Pertanyaan umum dijawab dari FAQ tanpa mengurangi kuota.`);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal mencari");
     } finally {
@@ -42,6 +53,7 @@ export default function TanyaPage() {
     <div>
       <h1 style={{ fontSize: 28, marginBottom: 8 }}>Tanya CPNS</h1>
       <p className="muted">Soal dokumen, sanggah, passing grade, jadwal, atau pengumuman instansi. Jawaban selalu disertai sumber.</p>
+      {quota ? <p className="muted" style={{ fontSize: 13 }}>{quota}</p> : null}
       <div className="card" style={{ marginTop: 12 }}>
         <textarea
           className="field"
@@ -69,6 +81,8 @@ export default function TanyaPage() {
             <p className="disclaimer">
               Mode {result.mode === "contoh" ? "contoh" : "langsung"}
               {result.usedLlm ? " · dirangkum AI" : " · disusun dari cuplikan sumber"}
+              {result.reused === "faq" ? " · dari FAQ" : ""}
+              {result.reused === "mirip" ? " · pertanyaan mirip" : ""}
               {result.cached ? " · cache" : ""}.
             </p>
           </div>

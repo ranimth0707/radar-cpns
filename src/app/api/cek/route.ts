@@ -7,9 +7,9 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   const ip = clientIp(request);
-  const limited = await hitRateLimit(`cek:${ip}`, 8, 60 * 60);
+  const limited = await hitRateLimit(`cek:${ip}`, 20, 60 * 60);
   if (!limited.ok) {
-    return Response.json({ error: "Terlalu sering. Coba lagi sejam lagi, biar kuota pencarian aman." }, { status: 429 });
+    return Response.json({ error: "Terlalu sering dari jaringan ini. Coba lagi sejam lagi." }, { status: 429 });
   }
   const body = (await request.json().catch(() => null)) as { claim?: string } | null;
   const claim = body?.claim?.trim() ?? "";
@@ -21,7 +21,10 @@ export async function POST(request: Request) {
   if (visitor) await touchVisitor(visitor, user?.id ?? null);
   await trackEvent("cek", visitor, user?.id ?? null, "/cek");
   try {
-    const result = await checkClaim(claim);
+    const result = await checkClaim(claim, { userId: user?.id ?? null, visitorId: visitor, ip });
+    if ("error" in result) {
+      return Response.json(result, { status: result.status });
+    }
     return Response.json(result);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Gagal mengecek";

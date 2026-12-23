@@ -1,9 +1,13 @@
+import { findSimilarAnswer, rememberAnswer } from "./answer-cache";
+import { consumeQuota, mindcaseSpendAllowed, quotaBucket, quotaMessage, readQuota } from "./credits";
 import { sha256 } from "./crypto";
+import { faqCheck, matchFaq } from "./faq";
 import { completeAnswer } from "./llm";
 import { mindcaseLive, rowsToEvidence, runMindcase } from "./mindcase";
 import { mockSearch } from "./mock";
-import { extractUrls, OFFICIAL_DOMAINS } from "./sources";
+import { extractUrls } from "./sources";
 import type { CheckResult, Evidence, Verdict } from "./types";
+import type { AskContext } from "./ask";
 
 const SCAM_PATTERNS = [
   /bayar/i,
@@ -17,11 +21,10 @@ const SCAM_PATTERNS = [
   /whatsapp admin/i,
   /biaya administrasi/i,
   /rekening/i,
-  /slot terbatas.*bayar/i,
 ];
 
-function scamHits(text: string): string[] {
-  return SCAM_PATTERNS.filter((re) => re.test(text)).map((re) => re.source.replace(/\\/g, ""));
+function scamHits(text: string): boolean {
+  return SCAM_PATTERNS.some((re) => re.test(text));
 }
 
 function overlapScore(claim: string, evidence: Evidence[]): number {
@@ -37,22 +40,17 @@ function overlapScore(claim: string, evidence: Evidence[]): number {
 
 function decide(claim: string, evidence: Evidence[]): { verdict: Verdict; reasons: string[] } {
   const reasons: string[] = [];
-  const scams = scamHits(claim);
+  const scam = scamHits(claim);
   const official = evidence.filter((e) => e.kind === "resmi");
   const news = evidence.filter((e) => e.kind === "berita");
   const score = overlapScore(claim, evidence.filter((e) => e.kind !== "lain"));
 
-  if (scams.length) {
-    reasons.push("Ada kata yang sering muncul di modus penipuan CPNS, misalnya janji lolos atau minta bayar.");
-  }
-  if (official.length) reasons.push(`Ketemu ${official.length} sumber resmi (.go.id atau portal BKN).`);
+  if (scam) reasons.push("Ada kata yang sering muncul di modus penipuan CPNS, misalnya janji lolos atau minta bayar.");
+  if (official.length) reasons.push(`Ketemu ${official.length} sumber resmi.`);
   if (news.length) reasons.push(`Ketemu ${news.length} liputan media yang bisa dicek.`);
   if (!evidence.length) reasons.push("Belum ketemu sumber yang bisa dibuka ulang.");
 
-  if (scams.length && official.length === 0) {
-    return { verdict: "Kemungkinan hoaks/penipuan", reasons };
-  }
-  if (scams.length && /bayar|transfer|rekening|jaminan lolos|orang dalam/i.test(claim)) {
+  if (scam && /bayar|transfer|rekening|jaminan lolos|orang dalam/i.test(claim)) {
     reasons.push("Pendaftaran dan kelulusan CPNS tidak lewat transfer ke perorangan.");
     return { verdict: "Kemungkinan hoaks/penipuan", reasons };
   }
@@ -77,23 +75,39 @@ function summarize(verdict: Verdict, claim: string, evidence: Evidence[]): strin
   return `Belum ada sumber resmi yang cukup jelas untuk klaim ini. Jangan sebar dulu. Cari pengumuman di sscasn.bkn.go.id atau situs instansi, lalu bandingkan dengan teks aslinya: “${claim.slice(0, 140)}”.`;
 }
 
+function localCheck(claim: string, note: string): CheckResult {
+  const faq = matchFaq("cek", claim, 0.5);
+  if (faq) {
+    const result = faqCheck(faq);
+    return { ...result, reasons: [note, ...result.reasons] };
+  }
+  const evidence = mockSearch(claim);
+  const decided = decide(claim, evidence);
+  return {
+    verdict: decided.verdict,
+    summary: summarize(decided.verdict, claim, evidence),
+    reasons: [note, ...decided.reasons],
+    evidence,
+    mode: "contoh",
+    cached: true,
+    estimatedUsd: 0,
+    reused: "arsip",
+  };
+}
+
 async function gatherLive(claim: string): Promise<{ evidence: Evidence[]; usd: number; cached: boolean }> {
   const urls = extractUrls(claim);
-  const query = claim.replace(/https?:\/\/\S+/g, " ").replace(/\s+/g, " ").trim().slice(0, 180) || "CPNS 2026";
+  const query = claim.replace(/https?:\/\/\S+/g, " ").replace(/\s+/g, " ").trim().slice(0, 160) || "CPNS 2026";
   let usd = 0;
   let cached = true;
   const evidence: Evidence[] = [];
 
   const search = await runMindcase(
     "web/search",
-    {
-      query: [`${query} CPNS`, `${query} site:bkn.go.id OR site:sscasn.bkn.go.id`],
-      maxResults: 5,
-      country: "id",
-    },
-    `search:${sha256(query)}`,
-    60 * 60 * 12,
-    0.01,
+    { query: [`${query} CPNS`], maxResults: 5, country: "id" },
+    `search:${sha256(query.toLowerCase())}`,
+    60 * 60 * 24 * 3,
+    0.005,
   );
   usd += search.usd;
   cached = cached && search.cached;
@@ -101,43 +115,27 @@ async function gatherLive(claim: string): Promise<{ evidence: Evidence[]; usd: n
 
   const news = await runMindcase(
     "google/news",
-    { query: `${query} CPNS`, maxResults: 4, timeframe: "1y", region_language: "ID:id" },
-    `news:${sha256(query)}`,
-    60 * 60 * 6,
-    0.008,
+    { query: `${query} CPNS`, maxResults: 3, timeframe: "1y", region_language: "ID:id" },
+    `news:${sha256(query.toLowerCase())}`,
+    60 * 60 * 24,
+    0.006,
   );
   usd += news.usd;
   cached = cached && news.cached;
   evidence.push(...rowsToEvidence(news.rows, "berita"));
 
-  const scrapeUrls = [
-    ...urls,
-    ...evidence.filter((e) => e.kind === "resmi").map((e) => e.url),
-  ].slice(0, 2);
+  const scrapeUrls = [...urls, ...evidence.filter((e) => e.kind === "resmi").map((e) => e.url)].slice(0, 1);
   if (scrapeUrls.length) {
     const scraped = await runMindcase(
       "web/scrape",
       { urls: scrapeUrls },
       `scrape:${sha256(scrapeUrls.join("|"))}`,
-      60 * 60 * 24,
-      0.0025 * scrapeUrls.length,
+      60 * 60 * 24 * 7,
+      0.0025,
     );
     usd += scraped.usd;
     cached = cached && scraped.cached;
     evidence.push(...rowsToEvidence(scraped.rows, "halaman"));
-  }
-
-  if (/telegram|whatsapp| diteruskan|viral|hoaks/i.test(claim)) {
-    const tg = await runMindcase(
-      "telegram/search",
-      { queries: [query.slice(0, 80)], maxResults: 3 },
-      `tg:${sha256(query)}`,
-      60 * 60 * 12,
-      0.0195,
-    );
-    usd += tg.usd;
-    cached = cached && tg.cached;
-    evidence.push(...rowsToEvidence(tg.rows, "Telegram"));
   }
 
   const seen = new Set<string>();
@@ -152,10 +150,22 @@ async function gatherLive(claim: string): Promise<{ evidence: Evidence[]; usd: n
   };
 }
 
-export async function checkClaim(claim: string): Promise<CheckResult> {
+export async function checkClaim(
+  claim: string,
+  ctx: AskContext,
+): Promise<CheckResult | { error: string; status: number; quotaRemaining: number; quotaLimit: number }> {
   const clean = claim.trim().slice(0, 4000);
+  const signedIn = Boolean(ctx.userId);
+  const bucket = quotaBucket("cek", ctx.userId, ctx.visitorId, ctx.ip);
+  const quota = await readQuota(bucket, signedIn);
+  const stamp = (result: CheckResult): CheckResult => ({
+    ...result,
+    quotaRemaining: quota.remaining,
+    quotaLimit: quota.limit,
+  });
+
   if (clean.length < 8) {
-    return {
+    return stamp({
       verdict: "Belum terverifikasi",
       summary: "Tempel dulu pesan atau tautannya. Minimal beberapa kata biar bisa dicari.",
       reasons: ["Teks terlalu pendek."],
@@ -163,27 +173,55 @@ export async function checkClaim(claim: string): Promise<CheckResult> {
       mode: mindcaseLive() ? "live" : "contoh",
       cached: false,
       estimatedUsd: 0,
-    };
+    });
   }
 
-  if (!mindcaseLive()) {
-    const evidence = mockSearch(clean);
-    const decided = decide(clean, evidence);
+  if (scamHits(clean) && /bayar|transfer|rekening|jaminan lolos|orang dalam/i.test(clean)) {
+    const faq = matchFaq("cek", clean, 0.45);
+    if (faq?.verdict === "Kemungkinan hoaks/penipuan") return stamp(faqCheck(faq));
+    return stamp(localCheck(clean, "Pesan ini dicek dulu dari pola penipuan yang sudah dikenal, tanpa pencarian baru."));
+  }
+
+  const faq = matchFaq("cek", clean);
+  if (faq) return stamp(faqCheck(faq));
+
+  const similar = await findSimilarAnswer<CheckResult>("cek", clean);
+  if (similar) {
+    return stamp({ ...similar.payload, cached: true, estimatedUsd: 0, reused: "mirip" });
+  }
+
+  if (quota.remaining <= 0) {
     return {
-      verdict: decided.verdict,
-      summary: summarize(decided.verdict, clean, evidence),
-      reasons: [
-        "Mode contoh: kunci Mindcase belum terpasang, jadi pencarian memakai cuplikan sumber yang sudah disiapkan.",
-        ...decided.reasons,
-      ],
-      evidence,
-      mode: "contoh",
-      cached: false,
-      estimatedUsd: 0,
+      error: quotaMessage("cek", signedIn),
+      status: 429,
+      quotaRemaining: 0,
+      quotaLimit: quota.limit,
     };
   }
 
+  const spent = await consumeQuota(bucket, signedIn);
+  const canSpend = await mindcaseSpendAllowed();
+  if (!canSpend) {
+    const note = mindcaseLive()
+      ? "Pencarian baru sedang dijeda supaya kredit tidak habis. Vonis ini dari FAQ atau arsip."
+      : "Mode contoh: kunci Mindcase belum terpasang, jadi cek memakai FAQ dan cuplikan sumber yang sudah disiapkan.";
+    const fallback = {
+      ...localCheck(clean, note),
+      quotaRemaining: spent.remaining,
+      quotaLimit: spent.limit,
+    };
+    await rememberAnswer("cek", clean, fallback);
+    return fallback;
+  }
   const live = await gatherLive(clean);
+  if (!live.evidence.length) {
+    return {
+      ...localCheck(clean, "Pencarian langsung tidak membawa sumber baru. Ini vonis dari arsip."),
+      quotaRemaining: spent.remaining,
+      quotaLimit: spent.limit,
+    };
+  }
+
   const decided = decide(clean, live.evidence);
   let summary = summarize(decided.verdict, clean, live.evidence);
   const llm = await completeAnswer(
@@ -193,7 +231,7 @@ export async function checkClaim(claim: string): Promise<CheckResult> {
       .join("\n")}\n\nTulis 2-3 kalimat ringkas. Sebut kalau bukti kurang.`,
   );
   if (llm) summary = llm;
-  return {
+  const result: CheckResult = {
     verdict: decided.verdict,
     summary,
     reasons: decided.reasons,
@@ -201,7 +239,9 @@ export async function checkClaim(claim: string): Promise<CheckResult> {
     mode: "live",
     cached: live.cached,
     estimatedUsd: Number(live.usd.toFixed(4)),
+    quotaRemaining: spent.remaining,
+    quotaLimit: spent.limit,
   };
+  await rememberAnswer("cek", clean, result);
+  return result;
 }
-
-export { OFFICIAL_DOMAINS };

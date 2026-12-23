@@ -1,16 +1,12 @@
 import { cacheGet, cacheSet, logSpend } from "./cache";
+import { mindcaseSpendAllowed } from "./credits";
+import { mindcaseKey, mindcaseLive } from "./mindcase-env";
 import { hostnameOf, sourceKind } from "./sources";
 import type { Evidence } from "./types";
 
 const API = "https://api.mindcase.co/v1";
 
-export function mindcaseKey(): string {
-  return process.env.MINDCASE_API_KEY?.trim() ?? "";
-}
-
-export function mindcaseLive(): boolean {
-  return mindcaseKey() !== "";
-}
+export { mindcaseKey, mindcaseLive };
 
 type RunResponse = {
   job_id?: string;
@@ -44,13 +40,14 @@ export async function runMindcase(
   cacheKey: string,
   ttlSeconds: number,
   estimateUsd: number,
-): Promise<{ rows: Record<string, unknown>[]; cached: boolean; usd: number }> {
+): Promise<{ rows: Record<string, unknown>[]; cached: boolean; usd: number; blocked: boolean }> {
   const cached = await cacheGet<Record<string, unknown>[]>(cacheKey);
   if (cached) {
     await logSpend(apiId, 0, true);
-    return { rows: cached, cached: true, usd: 0 };
+    return { rows: cached, cached: true, usd: 0, blocked: false };
   }
-  if (!mindcaseLive()) return { rows: [], cached: false, usd: 0 };
+  if (!mindcaseLive()) return { rows: [], cached: false, usd: 0, blocked: false };
+  if (!(await mindcaseSpendAllowed())) return { rows: [], cached: false, usd: 0, blocked: true };
 
   const res = await fetch(`${API}/data/${apiId}/run?wait=true&wait_timeout=50`, {
     method: "POST",
@@ -76,7 +73,7 @@ export async function runMindcase(
   await cacheSet(cacheKey, rows, ttlSeconds);
   const usd = typeof result.usd_charged === "number" ? result.usd_charged : estimateUsd;
   await logSpend(apiId, usd, false);
-  return { rows, cached: false, usd };
+  return { rows, cached: false, usd, blocked: false };
 }
 
 function text(value: unknown): string {

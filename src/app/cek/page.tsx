@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { EvidenceList } from "@/components/EvidenceList";
 import type { CheckResult } from "@/lib/types";
 
@@ -15,6 +15,14 @@ export default function CekPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<CheckResult | null>(null);
+  const [quota, setQuota] = useState("");
+
+  useEffect(() => {
+    fetch("/api/quota")
+      .then((r) => r.json())
+      .then((d) => setQuota(`Sisa cek hari ini: ${d.cek.remaining} dari ${d.cek.limit}. FAQ yang mirip tidak mengurangi kuota.`))
+      .catch(() => undefined);
+  }, []);
 
   async function onFile(file: File | undefined) {
     if (!file) return;
@@ -40,6 +48,9 @@ export default function CekPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Gagal mengecek");
       setResult(data);
+      if (typeof data.quotaRemaining === "number") {
+        setQuota(`Sisa cek hari ini: ${data.quotaRemaining} dari ${data.quotaLimit}. FAQ yang mirip tidak mengurangi kuota.`);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal mengecek");
     } finally {
@@ -58,6 +69,7 @@ export default function CekPage() {
     <div>
       <h1 style={{ fontSize: 28, marginBottom: 8 }}>Cek hoaks CPNS</h1>
       <p className="muted">Tempel pesan Telegram, WhatsApp, atau tautan. Kami cocokkan ke sumber resmi dan berita.</p>
+      {quota ? <p className="muted" style={{ fontSize: 13 }}>{quota}</p> : null}
 
       <div className="card" style={{ marginTop: 12 }}>
         <textarea
@@ -101,6 +113,8 @@ export default function CekPage() {
             </ul>
             <p className="disclaimer">
               Mode {result.mode === "contoh" ? "contoh" : "langsung"}
+              {result.reused === "faq" ? " · dari FAQ" : ""}
+              {result.reused === "mirip" ? " · pertanyaan mirip" : ""}
               {result.cached ? " · hasil cache" : ""}
               . Ini bantuan cek, bukan keputusan resmi.
             </p>

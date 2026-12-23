@@ -10,7 +10,7 @@ export async function loadFeed(): Promise<{ items: FeedItem[]; mode: "live" | "c
     "google/news",
     { query: "CPNS 2026 OR SSCASN OR SKD CPNS", maxResults: 8, timeframe: "7d", region_language: "ID:id" },
     "feed:news:cpns",
-    60 * 60 * 6,
+    60 * 60 * 12,
     0.016,
   );
   const search = await runMindcase(
@@ -22,7 +22,7 @@ export async function loadFeed(): Promise<{ items: FeedItem[]; mode: "live" | "c
       includeDomains: ["bkn.go.id", "sscasn.bkn.go.id", "menpan.go.id"],
     },
     "feed:official:cpns",
-    60 * 60 * 6,
+    60 * 60 * 12,
     0.005,
   );
 

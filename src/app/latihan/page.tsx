@@ -208,7 +208,7 @@ export default function LatihanPage() {
     return (
       <div>
         <h1 style={{ fontSize: 28 }}>Latihan SKD</h1>
-        <p className="muted">Soal orisinal, bukan bocoran. Paket contoh gratis. Paket lengkap kebuka setelah daftar.</p>
+        <p className="muted">Soal orisinal, bukan bocoran. Paket contoh gratis. Paket lengkap kebuka setelah daftar. Latihan tidak memakai kuota cek atau tanya, dan tidak memanggil pencarian berbayar.</p>
         <div className="card" style={{ display: "grid", gap: 8 }}>
           <button className="btn" onClick={() => start("sample")}>Mulai paket contoh</button>
           <button className="btn btn-ghost" onClick={() => start("full")}>

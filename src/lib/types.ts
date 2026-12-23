@@ -26,6 +26,9 @@ export type CheckResult = {
   mode: "live" | "contoh";
   cached: boolean;
   estimatedUsd: number;
+  reused?: "faq" | "mirip" | "arsip";
+  quotaRemaining?: number;
+  quotaLimit?: number;
 };
 
 export type AskResult = {
@@ -35,4 +38,7 @@ export type AskResult = {
   cached: boolean;
   estimatedUsd: number;
   usedLlm: boolean;
+  reused?: "faq" | "mirip" | "arsip";
+  quotaRemaining?: number;
+  quotaLimit?: number;
 };

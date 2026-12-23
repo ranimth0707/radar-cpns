@@ -24,5 +24,6 @@ Variabel yang dipakai:
 
 - Cek pesan atau tautan CPNS, dengan vonis dan tautan sumber
 - Tanya jawab yang mencari sumber langsung
-- Latihan SKD: paket contoh gratis, paket lengkap setelah daftar akun
+- Latihan SKD: paket contoh gratis, paket lengkap setelah daftar akun. Latihan tidak memanggil Mindcase.
 - Kartu hasil yang bisa diunduh dan dibagikan
+- Kuota harian cek dan tanya, cache jawaban, FAQ, batas belanja harian, dan saklar admin supaya kredit Mindcase tidak cepat habis
