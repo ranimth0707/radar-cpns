@@ -1,0 +1,134 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f4efe6;
+  --ink: #1c2421;
+  --muted: #5c675f;
+  --card: #fffdf8;
+  --line: #e4d9c8;
+  --teal: #0f6e62;
+  --teal-dark: #0b4f47;
+  --coral: #d85a3a;
+  --gold: #c9842a;
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --font-sans: var(--font-jakarta);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(1200px 400px at 10% -10%, #f7d7c4 0%, transparent 55%),
+    radial-gradient(900px 360px at 100% 0%, #d5ebe4 0%, transparent 50%),
+    var(--bg);
+  color: var(--ink);
+  font-family: var(--font-jakarta), "Plus Jakarta Sans", sans-serif;
+}
+
+a { color: inherit; }
+
+button, input, textarea { font: inherit; }
+
+.shell {
+  width: min(720px, 100%);
+  margin: 0 auto;
+  padding: 16px 16px 28px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 16px;
+  box-shadow: 0 10px 30px rgba(40, 32, 20, 0.04);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--teal);
+  color: white;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn:disabled { opacity: 0.55; cursor: wait; }
+
+.btn-ghost {
+  background: transparent;
+  color: var(--teal-dark);
+  border: 1px solid var(--line);
+}
+
+.field {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 16px;
+  padding: 12px 14px;
+  color: var(--ink);
+}
+
+.muted { color: var(--muted); }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #efe6d6;
+}
+
+.nav {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: min(680px, calc(100% - 20px));
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 8px;
+  border-radius: 22px;
+  background: rgba(28, 36, 33, 0.94);
+  color: white;
+  z-index: 20;
+}
+
+.nav a {
+  text-decoration: none;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 10px 4px;
+  border-radius: 14px;
+  color: #d7e4df;
+}
+
+.nav a[data-active="true"] {
+  background: #1f8a7a;
+  color: white;
+}
+
+main.shell { padding-bottom: 24px; }
+
+.disclaimer {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
