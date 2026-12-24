@@ -4,6 +4,7 @@ import { trackEvent, touchVisitor } from "@/lib/metrics";
 import { clientIp, hitRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function POST(request: Request) {
   const ip = clientIp(request);
