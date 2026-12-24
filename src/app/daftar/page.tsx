@@ -20,7 +20,7 @@ export default function DaftarPage() {
     const res = await fetch("/api/auth/register", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, email, password, website }),
+      body: JSON.stringify({ name, email, password, website, ref: new URLSearchParams(window.location.search).get("ref") ?? undefined }),
     });
     const data = await res.json();
     setLoading(false);
@@ -32,18 +32,29 @@ export default function DaftarPage() {
   }
 
   return (
-    <div>
-      <h1 style={{ fontSize: 28 }}>Daftar akun</h1>
-      <p className="muted">Gratis. Dipakai buat buka paket latihan lengkap dan menyimpan progres di akunmu. Tidak ada biaya, tidak ada hadiah kalau daftar.</p>
-      <form className="card" onSubmit={submit} style={{ display: "grid", gap: 10 }}>
-        <input className="field" placeholder="Nama panggilan" value={name} onChange={(e) => setName(e.target.value)} />
-        <input className="field" placeholder="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input className="field" placeholder="Kata sandi, minimal 8 karakter" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        <input tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} style={{ position: "absolute", left: -9999 }} aria-hidden />
-        <button className="btn" disabled={loading}>{loading ? "Menyimpan..." : "Buat akun"}</button>
-        {error ? <p style={{ color: "#b42318", margin: 0 }}>{error}</p> : null}
+    <div className="narrow">
+      <h1>Daftar akun</h1>
+      <p className="lead">Gratis. Membuka paket latihan lengkap dan 12 cek per hari.</p>
+      <form className="form stack" onSubmit={submit}>
+        <div>
+          <label htmlFor="nama">Nama panggilan</label>
+          <input id="nama" className="field" autoComplete="nickname" required value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div>
+          <label htmlFor="email">Email</label>
+          <input id="email" className="field" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        <div>
+          <label htmlFor="sandi">Kata sandi, minimal 8 karakter</label>
+          <input id="sandi" className="field" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
+        </div>
+        <input className="sr" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} aria-hidden />
+        <div className="actions">
+          <button className="btn" disabled={loading}>{loading ? "Membuat akun…" : "Buat akun"}</button>
+          <Link className="link" href="/masuk">Sudah punya akun</Link>
+        </div>
+        {error ? <p className="error" role="alert">{error}</p> : null}
       </form>
-      <p className="muted">Sudah punya akun? <Link href="/masuk">Masuk</Link></p>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { AskResult, CheckResult, Evidence } from "./types";
+import { canVerify, isScam, supportsClaim } from "./verdict.ts";
 
 export type FaqEntry = {
   id: string;
@@ -142,7 +143,8 @@ export const FAQ: FaqEntry[] = [
     prompts: [
       "pendaftaran diperpanjang sampai 27 desember",
       "pendaftaran cpns diperpanjang",
-      "batas pendaftaran 27 desember",
+      "batas pendaftaran 27 desember 2026",
+      "pendaftaran ditutup 27 desember 2026",
     ],
     answer:
       "Kabar perpanjangan pendaftaran sampai 27 Desember 2026 sesuai pemberitaan yang mengutip surat penyesuaian jadwal BKN. Hasil administrasi tetap dijadwalkan 5–8 Januari 2027. Tetap pastikan di portal SSCASN.",
@@ -160,6 +162,15 @@ export const FAQ: FaqEntry[] = [
     answer:
       "Jadwal pengumuman hasil seleksi administrasi 5–8 Januari 2027 masih disebut berlaku setelah pendaftaran diperpanjang. Cek hasil di akun SSCASN masing-masing.",
     evidence: [SRC.jadwal, SRC.sscasn],
+    verdict: "Terverifikasi resmi",
+  },
+  {
+    id: "cek-passing",
+    kind: "cek",
+    prompts: ["passing grade skd cpns 2026 twk 65 tiu 80 tkp 166", "ambang batas skd cpns 2026 twk 65 tiu 80 tkp 166"],
+    answer:
+      "Sesuai KepmenPANRB 674/2026 untuk kebutuhan umum: TWK minimal 65, TIU minimal 80, TKP minimal 166. Kebutuhan khusus punya aturan lain, dan lolos angka ini belum otomatis lanjut SKB.",
+    evidence: [SRC.passing, SRC.kepmen],
     verdict: "Terverifikasi resmi",
   },
 ];
@@ -200,7 +211,7 @@ export function similarity(a: string, b: string): number {
   return Math.max(jaccard, coverage * 0.92);
 }
 
-export function matchFaq(kind: "ask" | "cek", text: string, threshold = 0.62): FaqEntry | null {
+export function matchFaq(kind: "ask", text: string, threshold = 0.62): FaqEntry | null {
   let best: { entry: FaqEntry; score: number } | null = null;
   for (const entry of FAQ.filter((item) => item.kind === kind)) {
     for (const prompt of entry.prompts) {
@@ -210,6 +221,20 @@ export function matchFaq(kind: "ask" | "cek", text: string, threshold = 0.62): F
   }
   if (!best || best.score < threshold) return null;
   return best.entry;
+}
+
+/** FAQ untuk Cek Hoaks: kemiripan kata tidak cukup, isi klaim harus benar-benar termuat. */
+export function matchCheckFaq(claim: string): FaqEntry | null {
+  const entries = FAQ.filter((item) => item.kind === "cek");
+  if (isScam(claim)) return entries.find((item) => item.verdict === "Kemungkinan hoaks/penipuan") ?? null;
+  if (!canVerify(claim)) return null;
+  return (
+    entries.find(
+      (item) =>
+        item.verdict === "Terverifikasi resmi" &&
+        supportsClaim(claim, { title: "", excerpt: [...item.prompts, item.answer].join(". ") }),
+    ) ?? null
+  );
 }
 
 export function faqAsk(entry: FaqEntry): AskResult {
@@ -228,7 +253,7 @@ export function faqCheck(entry: FaqEntry): CheckResult {
   return {
     verdict: entry.verdict ?? "Belum terverifikasi",
     summary: entry.answer,
-    reasons: ["Jawaban ini dari FAQ yang sudah dicek, tanpa pencarian baru."],
+    reasons: ["Dibandingkan dengan arsip kabar yang sudah kami periksa."],
     evidence: entry.evidence,
     mode: "contoh",
     cached: true,

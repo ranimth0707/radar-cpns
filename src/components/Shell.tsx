@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Icon } from "@/components/Icon";
+import { Logo } from "@/components/Logo";
 
 const LINKS = [
-  { href: "/", label: "Beranda" },
-  { href: "/cek", label: "Cek" },
-  { href: "/tanya", label: "Tanya" },
-  { href: "/latihan", label: "Latihan" },
-];
+  { href: "/", icon: "beranda", label: "Beranda" },
+  { href: "/cek", icon: "cek", label: "Cek hoaks" },
+  { href: "/tanya", icon: "tanya", label: "Tanya" },
+  { href: "/latihan", icon: "latihan", label: "Latihan" },
+] as const;
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -27,39 +29,42 @@ export function Shell({ children }: { children: React.ReactNode }) {
     }).catch(() => undefined);
   }, [pathname]);
 
+  const current = (href: string) => (pathname === href ? "page" : undefined);
+
   return (
-    <>
-      <header className="shell" style={{ paddingBottom: 0 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-          <Link href="/" style={{ textDecoration: "none" }}>
-            <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 0.4, color: "var(--teal)" }}>RADAR CPNS</div>
-            <div style={{ fontSize: 12 }} className="muted">Cek dulu, baru percaya</div>
-          </Link>
-          <Link href={name ? "/latihan" : "/masuk"} className="pill" style={{ textDecoration: "none" }}>
-            {name ? name : "Masuk"}
-          </Link>
-        </div>
+    <div className="sheet">
+      <header className="top">
+        <Link href="/" className="brand">
+          <Logo />
+          Bekal CPNS
+        </Link>
+        <nav className="menu" aria-label="Menu utama">
+          {LINKS.map((link) => (
+            <Link key={link.href} href={link.href} aria-current={current(link.href)}>{link.label}</Link>
+          ))}
+        </nav>
+        <Link href="/masuk" className="account">{name ?? "Masuk"}</Link>
       </header>
-      <main className="shell">{children}</main>
-      <footer className="shell" style={{ paddingTop: 0, paddingBottom: 132 }}>
-        <p className="disclaimer">
-          Bukan situs resmi BKN/SSCASN. Radar CPNS alat bantu independen. Selalu cocokkan ke{" "}
-          <a href="https://sscasn.bkn.go.id/" target="_blank" rel="noreferrer">sscasn.bkn.go.id</a>.
-          Jangan unggah KTP, KK, atau dokumen identitas. Kalau ada berkas, tempel teksnya saja.
+      <main className="page">{children}</main>
+      <footer className="foot">
+        <p>
+          Bekal CPNS alat bantu independen, bukan situs resmi BKN atau SSCASN. Keputusan akhir selalu ada di{" "}
+          <a href="https://sscasn.bkn.go.id/" target="_blank" rel="noreferrer">sscasn.bkn.go.id</a>. Jangan pernah
+          menempel NIK, KTP, atau KK di sini.
         </p>
-        <p className="disclaimer">
-          <Link href="/tentang">Cara kami kerja</Link>
-          {" · "}
-          <Link href="/daftar">Daftar</Link>
-        </p>
+        <nav aria-label="Tautan lain">
+          <Link href="/tentang">Cara kami menilai</Link>
+          <Link href="/daftar">Daftar akun</Link>
+        </nav>
       </footer>
-      <nav className="nav" aria-label="Menu utama">
+      <nav className="tabs" aria-label="Menu utama">
         {LINKS.map((link) => (
-          <Link key={link.href} href={link.href} data-active={pathname === link.href}>
+          <Link key={link.href} href={link.href} aria-current={current(link.href)}>
+            <Icon name={link.icon} />
             {link.label}
           </Link>
         ))}
       </nav>
-    </>
+    </div>
   );
 }

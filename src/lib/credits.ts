@@ -94,8 +94,8 @@ export async function fetchLiveBalance(): Promise<number | null> {
       cache: "no-store",
     });
     if (!res.ok) return null;
-    const body = (await res.json()) as { balance?: number; usd?: number; remaining?: number };
-    const value = body.balance ?? body.usd ?? body.remaining;
+    const body = (await res.json()) as { usd_remaining?: number };
+    const value = body.usd_remaining;
     return typeof value === "number" ? value : null;
   } catch {
     return null;
@@ -134,41 +134,43 @@ export function quotaLimit(signedIn: boolean): number {
   return signedIn ? USER_DAILY : ANON_DAILY;
 }
 
-export async function readQuota(bucket: string, signedIn: boolean): Promise<{ used: number; limit: number; remaining: number }> {
+export type Quota = { used: number; limit: number; remaining: number; bonus: number };
+
+export async function readQuota(bucket: string, userId: string | null): Promise<Quota> {
   const day = wibDay();
-  const limit = quotaLimit(signedIn);
-  const rows = await sql<{ day: string; used: number }>(
-    "select day, used from daily_quotas where bucket_key = $1",
-    [bucket],
-  );
+  const limit = quotaLimit(Boolean(userId));
+  const [rows, users] = await Promise.all([
+    sql<{ day: string; used: number }>("select day, used from daily_quotas where bucket_key = $1", [bucket]),
+    userId ? sql<{ bonus_credits: number }>("select bonus_credits from users where id = $1", [userId]) : [],
+  ]);
   const used = rows[0]?.day === day ? Number(rows[0].used) : 0;
-  return { used, limit, remaining: Math.max(0, limit - used) };
+  return { used, limit, remaining: Math.max(0, limit - used), bonus: Number(users[0]?.bonus_credits ?? 0) };
 }
 
-export async function consumeQuota(
-  bucket: string,
-  signedIn: boolean,
-): Promise<{ ok: boolean; used: number; limit: number; remaining: number }> {
+/** Kuota harian dipakai dulu, baru kredit bonus dari ajak teman. */
+export async function consumeQuota(bucket: string, userId: string | null): Promise<Quota> {
   const day = wibDay();
-  const current = await readQuota(bucket, signedIn);
-  if (current.remaining <= 0) return { ok: false, ...current };
-  await sql(
-    `insert into daily_quotas (bucket_key, day, used)
-     values ($1, $2, 1)
-     on conflict (bucket_key) do update set
-       day = excluded.day,
-       used = case when daily_quotas.day = excluded.day then daily_quotas.used + 1 else 1 end`,
-    [bucket, day],
-  );
-  const next = await readQuota(bucket, signedIn);
-  return { ok: true, ...next };
+  const current = await readQuota(bucket, userId);
+  if (current.remaining > 0) {
+    await sql(
+      `insert into daily_quotas (bucket_key, day, used)
+       values ($1, $2, 1)
+       on conflict (bucket_key) do update set
+         day = excluded.day,
+         used = case when daily_quotas.day = excluded.day then daily_quotas.used + 1 else 1 end`,
+      [bucket, day],
+    );
+  } else if (userId) {
+    await sql("update users set bonus_credits = bonus_credits - 1 where id = $1 and bonus_credits > 0", [userId]);
+  }
+  return readQuota(bucket, userId);
 }
 
 export function quotaMessage(feature: "cek" | "tanya", signedIn: boolean): string {
   const limit = quotaLimit(signedIn);
   const label = feature === "cek" ? "cek hoaks" : "tanya";
   if (signedIn) {
-    return `Kuota ${label} hari ini sudah habis (${limit} kali). Besok bisa lagi, tetap gratis. Latihan SKD tidak memakai kuota ini.`;
+    return `Kuota ${label} hari ini sudah habis (${limit} kali). Besok bisa lagi, atau ajak teman dari halaman akunmu untuk dapat kredit bonus.`;
   }
   return `Kuota ${label} hari ini sudah habis (${limit} kali untuk pengunjung tanpa akun). Besok bisa lagi. Kalau daftar akun gratis, kuotanya lebih longgar. Latihan SKD tetap bisa dipakai.`;
 }
