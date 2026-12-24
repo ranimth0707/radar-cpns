@@ -4,7 +4,8 @@ import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
-const published = (process.env.CURSOR_APP_ID?.trim() ?? "") !== "";
+// Di hosting, database lokal hanya hidup sebentar di memori. Lebih baik gagal jelas daripada data hilang.
+const published = Boolean(process.env.CURSOR_APP_ID?.trim() || process.env.VERCEL);
 const cache = globalThis as unknown as { dbPool?: pg.Pool; dbLocal?: Promise<PGlite> };
 
 export async function sql<T = Record<string, unknown>>(
@@ -18,7 +19,7 @@ export async function sql<T = Record<string, unknown>>(
   const building =
     process.env.npm_lifecycle_event === "build" || process.env.NEXT_PHASE === "phase-production-build";
   if (published && !building) {
-    throw new Error("DATABASE_URL is not set: declare the database in cursor-app.json and publish again");
+    throw new Error("DATABASE_URL belum diisi. Sambungkan database PostgreSQL di pengaturan hosting, lalu deploy ulang.");
   }
   cache.dbLocal ??= startLocal().catch((error: unknown) => {
     cache.dbLocal = undefined;

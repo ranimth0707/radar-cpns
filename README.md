@@ -96,3 +96,11 @@ Di `/admin`, tombol "Buat 5 soal" menjalankan agen AI: mencari topik ramai di Ti
 ## Ajak teman
 
 Setiap akun punya tautan ajakan di `/masuk`. Pengajak dan teman masing-masing mendapat 5 kredit setelah teman menyelesaikan satu latihan, maksimal 20 teman. Kredit dipakai setelah kuota harian habis.
+
+## Deploy ke Vercel
+
+1. Import repo ini di Vercel, lalu isi `MINDCASE_API_KEY`, `VIKEY_API_KEY`, dan `ADMIN_STATS_PASSWORD`.
+2. Sambungkan database Neon (region Singapore) ke proyek itu. `DATABASE_URL` dan `DATABASE_URL_UNPOOLED` terisi otomatis.
+3. Deploy ulang. Migrasi berjalan sendiri saat build.
+
+Tanpa `DATABASE_URL`, fitur yang butuh database sengaja gagal di Vercel supaya data tidak hilang diam-diam. Server berjalan di Singapore (`vercel.json`).
