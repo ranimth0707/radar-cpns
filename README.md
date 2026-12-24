@@ -1,14 +1,14 @@
-# Radar CPNS
+# Bekal CPNS
 
 Alat bantu independen untuk pelamar CPNS: cek hoaks, tanya aturan dengan sumber, dan latihan SKD.
 
 **Bukan situs resmi BKN/SSCASN.**
 
-Radar CPNS dibuat supaya pelamar bisa mengecek kabar yang beredar, bertanya soal aturan dengan tautan sumber, dan latihan soal SKD tanpa harus percaya begitu saja. Setiap jawaban menampilkan tautan sumber aslinya.
+Bekal CPNS dibuat supaya pelamar bisa mengecek kabar yang beredar, bertanya soal aturan dengan tautan sumber, dan latihan soal SKD tanpa harus percaya begitu saja. Setiap jawaban menampilkan tautan sumber aslinya.
 
 ## Fitur
 
-- **Cek Hoaks / Radar Info.** Tempel pesan atau tautan. Hasilnya berupa vonis (`Terverifikasi resmi`, `Belum terverifikasi`, atau `Kemungkinan hoaks/penipuan`) plus tautan bukti.
+- **Cek Hoaks.** Tempel pesan atau tautan. Hasilnya berupa vonis (`Terverifikasi resmi`, `Belum terverifikasi`, atau `Kemungkinan hoaks/penipuan`) plus tautan bukti.
 - **Tanya AI CPNS.** Tanya soal dokumen, sanggah, passing grade, atau pengumuman instansi. Jawaban memakai sumber yang dicari lewat Mindcase, atau FAQ dan cache kalau pertanyaannya sudah pernah dijawab.
 - **Latihan SKD.** Paket contoh gratis tanpa akun. Paket lengkap terbuka setelah daftar akun gratis. Latihan memakai bank soal lokal dan **tidak memanggil Mindcase**.
 - Kartu hasil yang bisa diunduh dan dibagikan.
@@ -45,17 +45,19 @@ Buat file `.env.local` di root proyek. File ini sudah diabaikan Git. Jangan comm
 
 ```bash
 MINDCASE_API_KEY=
-OPENAI_API_KEY=
+VIKEY_API_KEY=
 ADMIN_STATS_PASSWORD=
 ```
 
 | Variabel | Wajib? | Fungsi |
 | --- | --- | --- |
 | `MINDCASE_API_KEY` | Tidak untuk mode contoh. Ya kalau mau pencarian langsung. | Kunci Mindcase. Hanya dipakai di server untuk cek hoaks, tanya jawab, dan umpan pengumuman. |
-| `OPENAI_API_KEY` | Opsional | Merangkum jawaban Tanya AI. Kalau kosong, aplikasi memakai ringkasan dari sumber tanpa model bahasa. |
+| `VIKEY_API_KEY` | Opsional | Kunci [Vikey](https://docs.vikey.ai) untuk merangkum jawaban Tanya AI dan Cek Hoaks. Kalau semua kunci AI kosong, jawaban disusun dari cuplikan sumber. |
+| `VIKEY_MODEL` | Opsional | ID model Vikey. Bawaan: `anthropic/claude-sonnet-5.5`. |
+| `OPENAI_API_KEY` | Opsional | Alternatif kalau `VIKEY_API_KEY` tidak diisi. |
 | `ADMIN_STATS_PASSWORD` | Ya, kalau mau membuka `/admin` | Password halaman statistik admin. |
 | `DATABASE_URL` | Tidak untuk lokal | Kalau diisi, aplikasi memakai PostgreSQL. Kalau kosong, memakai `.pglite`. |
-| `XAI_API_KEY` | Opsional | Alternatif perangkum jawaban kalau `OPENAI_API_KEY` tidak diisi. |
+| `XAI_API_KEY` | Opsional | Alternatif kalau `VIKEY_API_KEY` dan `OPENAI_API_KEY` tidak diisi. |
 | `OPENAI_BASE_URL` | Opsional | Alamat API kompatibel OpenAI. Bawaan: `https://api.openai.com/v1`. |
 | `OPENAI_MODEL` | Opsional | Model perangkum. Bawaan: `gpt-4o-mini`. |
 
@@ -86,3 +88,11 @@ Semua fitur gratis untuk pengguna. Tidak ada paywall.
 - Jangan unggah atau simpan dokumen identitas. File teks di halaman cek dibaca di browser.
 - Passing grade latihan mengikuti KepmenPANRB 674/2026: TWK ≥ 65, TIU ≥ 80, TKP ≥ 166.
 - Ini alat bantu, bukan pengganti pengumuman resmi di [sscasn.bkn.go.id](https://sscasn.bkn.go.id), [bkn.go.id](https://bkn.go.id), atau [menpan.go.id](https://menpan.go.id).
+
+## Soal dari topik medsos
+
+Di `/admin`, tombol "Buat 5 soal" menjalankan agen AI: mencari topik ramai di TikTok, X, dan YouTube lewat Mindcase, menulis soal baru lewat Vikey, lalu mengujinya ulang tanpa melihat kunci. Soal baru terbit setelah disetujui. Agen menolak soal yang menyalin kalimat unggahan. Batas 12 kali jalan per hari.
+
+## Ajak teman
+
+Setiap akun punya tautan ajakan di `/masuk`. Pengajak dan teman masing-masing mendapat 5 kredit setelah teman menyelesaikan satu latihan, maksimal 20 teman. Kredit dipakai setelah kuota harian habis.

@@ -9,7 +9,7 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Radar CPNS — cek info, tanya, latihan SKD",
+  title: "Bekal CPNS: cek hoaks, tanya aturan, latihan SKD",
   description:
     "Bantu pelamar CPNS cek hoaks, tanya jadwal dan aturan, plus latihan SKD. Setiap jawaban ada tautan sumbernya. Bukan situs resmi BKN/SSCASN.",
   icons: { icon: "/favicon.svg" },
@@ -19,7 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="id">
       <head>
-        <meta property="og:title" content="Radar CPNS" />
+        <meta property="og:title" content="Bekal CPNS" />
         <meta property="og:image" content="/og.jpg" />
         <meta property="og:image:type" content="image/jpeg" />
         <meta property="og:image:width" content="1200" />

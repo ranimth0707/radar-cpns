@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   const visitor = await readVisitorId();
   const ip = clientIp(request);
   const signedIn = Boolean(user);
-  const cek = await readQuota(quotaBucket("cek", user?.id ?? null, visitor, ip), signedIn);
-  const tanya = await readQuota(quotaBucket("tanya", user?.id ?? null, visitor, ip), signedIn);
+  const cek = await readQuota(quotaBucket("cek", user?.id ?? null, visitor, ip), user?.id ?? null);
+  const tanya = await readQuota(quotaBucket("tanya", user?.id ?? null, visitor, ip), user?.id ?? null);
   return Response.json({ signedIn, cek, tanya });
 }

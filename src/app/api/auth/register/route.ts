@@ -1,6 +1,7 @@
 import { createSession, readVisitorId, registerUser, sessionCookie } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { trackEvent, touchVisitor } from "@/lib/metrics";
+import { recordReferral } from "@/lib/referral";
 import { clientIp, hitRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -16,6 +17,7 @@ export async function POST(request: Request) {
     name?: string;
     password?: string;
     website?: string;
+    ref?: string;
   } | null;
   if (body?.website) {
     return Response.json({ error: "Pendaftaran ditolak." }, { status: 400 });
@@ -33,6 +35,8 @@ export async function POST(request: Request) {
   const user = await registerUser(email, name, password);
   const token = await createSession(user.id);
   const visitor = await readVisitorId();
+  // Dicatat sebelum touchVisitor, karena itu mengganti pemilik browser ini.
+  if (typeof body?.ref === "string") await recordReferral(body.ref, user.id, visitor);
   if (visitor) await touchVisitor(visitor, user.id);
   await trackEvent("signup", visitor, user.id, "/daftar");
   const response = Response.json({ user: { name: user.name, email: user.email } });

@@ -29,6 +29,7 @@ export type CheckResult = {
   reused?: "faq" | "mirip" | "arsip";
   quotaRemaining?: number;
   quotaLimit?: number;
+  quotaBonus?: number;
 };
 
 export type AskResult = {
@@ -41,4 +42,5 @@ export type AskResult = {
   reused?: "faq" | "mirip" | "arsip";
   quotaRemaining?: number;
   quotaLimit?: number;
+  quotaBonus?: number;
 };

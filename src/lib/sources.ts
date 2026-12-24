@@ -56,3 +56,14 @@ export function extractUrls(text: string): string[] {
   const matches = text.match(/https?:\/\/[^\s)]+/gi) ?? [];
   return [...new Set(matches.map((u) => u.replace(/[.,;]+$/, "")).filter(isSafeHttpUrl))].slice(0, 3);
 }
+
+/** Cuplikan sumber datang sebagai markdown mentah. Rapikan sebelum ditampilkan. */
+export function plainExcerpt(text: string, max = 260): string {
+  const plain = text
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s*(?:[#>*|+-]+|\d+\.)\s*/gm, "")
+    .replace(/[*_`#|]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return plain.length > max ? `${plain.slice(0, max).replace(/\s+\S*$/, "")}…` : plain;
+}

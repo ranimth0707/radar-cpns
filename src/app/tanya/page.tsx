@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { TalkArt } from "@/components/Art";
 import { EvidenceList } from "@/components/EvidenceList";
+import { Searching } from "@/components/Searching";
+import { QuotaNote, type Quota } from "@/components/QuotaNote";
 import type { AskResult } from "@/lib/types";
 
 const PROMPTS = [
@@ -16,20 +19,29 @@ export default function TanyaPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<AskResult | null>(null);
-  const [quota, setQuota] = useState("");
+  const [quota, setQuota] = useState<Quota | null>(null);
+  const [asked, setAsked] = useState("");
+  const top = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetch("/api/quota")
       .then((r) => r.json())
-      .then((d) => setQuota(`Sisa tanya hari ini: ${d.tanya.remaining} dari ${d.tanya.limit}. Pertanyaan umum dijawab dari FAQ tanpa mengurangi kuota.`))
+      .then((d) => setQuota(d.tanya))
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (!loading && !result) return;
+    top.current?.scrollIntoView({ block: "start" });
+    // Fokus pindah ke hasil supaya pembaca layar langsung membacanya.
+    if (result) top.current?.focus({ preventScroll: true });
+  }, [loading, result]);
 
   async function submit(text = question) {
     setLoading(true);
     setError("");
     setResult(null);
-    setQuestion(text);
+    setAsked(text);
     try {
       const res = await fetch("/api/tanya", {
         method: "POST",
@@ -37,59 +49,83 @@ export default function TanyaPage() {
         body: JSON.stringify({ question: text }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Gagal mencari");
+      if (typeof data.quotaRemaining === "number") setQuota({ remaining: data.quotaRemaining, limit: data.quotaLimit, bonus: data.quotaBonus });
+      if (!res.ok) throw new Error(data.error || "Jawaban gagal dimuat. Coba lagi sebentar.");
       setResult(data);
-      if (typeof data.quotaRemaining === "number") {
-        setQuota(`Sisa tanya hari ini: ${data.quotaRemaining} dari ${data.quotaLimit}. Pertanyaan umum dijawab dari FAQ tanpa mengurangi kuota.`);
-      }
+      setQuestion("");
     } catch (err) {
+      setQuestion(text);
       setError(err instanceof Error ? err.message : "Gagal mencari");
     } finally {
       setLoading(false);
     }
   }
 
-  return (
-    <div>
-      <h1 style={{ fontSize: 28, marginBottom: 8 }}>Tanya CPNS</h1>
-      <p className="muted">Soal dokumen, sanggah, passing grade, jadwal, atau pengumuman instansi. Jawaban selalu disertai sumber.</p>
-      {quota ? <p className="muted" style={{ fontSize: 13 }}>{quota}</p> : null}
-      <div className="card" style={{ marginTop: 12 }}>
-        <textarea
-          className="field"
-          rows={4}
-          value={question}
-          placeholder="Tulis pertanyaanmu..."
-          onChange={(e) => setQuestion(e.target.value)}
-        />
-        <button className="btn" style={{ width: "100%", marginTop: 12 }} disabled={loading || question.trim().length < 6} onClick={() => submit()}>
-          {loading ? "Lagi cari di sumber..." : "Cari jawaban"}
-        </button>
-        <div style={{ display: "grid", gap: 6, marginTop: 10 }}>
-          {PROMPTS.map((prompt) => (
-            <button key={prompt} className="btn btn-ghost" style={{ justifyContent: "flex-start" }} onClick={() => submit(prompt)}>
-              {prompt}
-            </button>
-          ))}
+  const form = (
+    <form className="form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <label htmlFor="tanya">{result ? "Pertanyaan lain" : "Pertanyaanmu"}</label>
+      <textarea
+        id="tanya"
+        className="field"
+        rows={result ? 2 : 3}
+        maxLength={1000}
+        value={question}
+        placeholder="Contoh: ijazah masih SKL, boleh daftar?"
+        onChange={(e) => setQuestion(e.target.value)}
+      />
+      {error ? <p className="error" role="alert">{error}</p> : null}
+      <div className="actions">
+        <button className="btn" disabled={question.trim().length < 6}>Cari jawaban</button>
+        <QuotaNote quota={quota} unit="pertanyaan" />
+      </div>
+    </form>
+  );
+
+  const prompts = PROMPTS.filter((prompt) => prompt !== asked || !result);
+  const samples = (
+    <div className="samples">
+      <p className="label">Sering ditanyakan, tidak mengurangi kuota</p>
+      <ul>
+        {prompts.map((prompt) => (
+          <li key={prompt}><button type="button" onClick={() => submit(prompt)}>{prompt}</button></li>
+        ))}
+      </ul>
+    </div>
+  );
+
+  if (loading) {
+    return (
+      <div ref={top} className="narrow anchor">
+        <Searching label="Pertanyaanmu" text={asked} detail="Mencari di situs resmi dan berita, lalu merangkum jawabannya." />
+      </div>
+    );
+  }
+
+  if (result) {
+    return (
+      <div ref={top} tabIndex={-1} className="reading anchor">
+        <article>
+          <p className="label">Pertanyaanmu</p>
+          <h1 className="asked">{asked}</h1>
+          <p className="answer">{result.answer}</p>
+          {result.usedLlm ? <p className="small muted" style={{ marginTop: 14 }}>Dirangkum AI dari sumber yang tampil. Cocokkan sebelum dipakai.</p> : null}
+        </article>
+        <aside><EvidenceList title="Sumber" items={result.evidence} /></aside>
+        <div className="next">
+          {form}
+          {samples}
         </div>
       </div>
-      {error ? <p style={{ color: "#b42318" }}>{error}</p> : null}
-      {result ? (
-        <section style={{ marginTop: 16 }}>
-          <div className="card">
-            <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.55, marginTop: 0 }}>{result.answer}</p>
-            <p className="disclaimer">
-              Mode {result.mode === "contoh" ? "contoh" : "langsung"}
-              {result.usedLlm ? " · dirangkum AI" : " · disusun dari cuplikan sumber"}
-              {result.reused === "faq" ? " · dari FAQ" : ""}
-              {result.reused === "mirip" ? " · pertanyaan mirip" : ""}
-              {result.cached ? " · cache" : ""}.
-            </p>
-          </div>
-          <h2 style={{ fontSize: 18 }}>Sumber</h2>
-          <EvidenceList items={result.evidence} />
-        </section>
-      ) : null}
+    );
+  }
+
+  return (
+    <div className="hero" data-color="persik" data-art>
+      <h1>Tanya aturan CPNS</h1>
+      <p className="lead">Dokumen, masa sanggah, passing grade, atau jadwal. Setiap jawaban disertai sumbernya.</p>
+      {form}
+      {samples}
+      <TalkArt />
     </div>
   );
 }

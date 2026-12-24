@@ -1,16 +1,17 @@
 {
-  "name": "radar-cpns",
+  "name": "bekal-cpns",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build --turbopack && node scripts/migrate.mjs",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test tests/*.test.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
-    "next": "15.5.9",
+    "next": "15.5.31",
     "pg": "^8.23.1",
     "react": "19.1.0",
     "react-dom": "19.1.0"
@@ -23,8 +24,13 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "15.5.9",
+    "eslint-config-next": "15.5.31",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.23"
+    }
   }
 }

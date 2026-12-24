@@ -1,21 +1,37 @@
+import { plainExcerpt } from "@/lib/sources";
 import type { Evidence } from "@/lib/types";
 
-export function EvidenceList({ items }: { items: Evidence[] }) {
-  if (!items.length) return <p className="muted">Belum ada tautan sumber.</p>;
+const KIND = { resmi: "Sumber resmi", berita: "Media", lain: "Sumber lain" };
+const ORDER = { resmi: 0, berita: 1, lain: 2 };
+const FIRST = 3;
+
+function Row({ item }: { item: Evidence }) {
   return (
-    <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 10 }}>
-      {items.map((item) => (
-        <li key={item.url} className="card" style={{ padding: 12 }}>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 4 }}>
-            <span className="pill">{item.kind === "resmi" ? "Resmi" : item.kind === "berita" ? "Berita" : "Sumber"}</span>
-            <span className="muted" style={{ fontSize: 12 }}>{item.source}</span>
-          </div>
-          <a href={item.url} target="_blank" rel="noreferrer" style={{ fontWeight: 700 }}>
-            {item.title}
-          </a>
-          {item.excerpt ? <p className="muted" style={{ margin: "6px 0 0", fontSize: 14 }}>{item.excerpt}</p> : null}
-        </li>
-      ))}
-    </ul>
+    <li>
+      <div className="tag" data-kind={item.kind}>{KIND[item.kind]} · {item.source}</div>
+      <a href={item.url} target="_blank" rel="noreferrer">{item.title}</a>
+      {item.excerpt ? <p className="small muted clamp">{plainExcerpt(item.excerpt)}</p> : null}
+    </li>
+  );
+}
+
+export function EvidenceList({ title, items }: { title: string; items: Evidence[] }) {
+  const sorted = [...items].sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
+  const rest = sorted.slice(FIRST);
+  return (
+    <section className="sources">
+      <h2>{title}{items.length ? <span className="count num">{items.length}</span> : null}</h2>
+      {items.length ? (
+        <ul className="rows">{sorted.slice(0, FIRST).map((item) => <Row key={item.url} item={item} />)}</ul>
+      ) : (
+        <p className="muted" style={{ marginTop: 8 }}>Belum ada sumber yang bisa ditautkan.</p>
+      )}
+      {rest.length ? (
+        <details className="more">
+          <summary>Lihat {rest.length} sumber lain</summary>
+          <ul className="rows">{rest.map((item) => <Row key={item.url} item={item} />)}</ul>
+        </details>
+      ) : null}
+    </section>
   );
 }

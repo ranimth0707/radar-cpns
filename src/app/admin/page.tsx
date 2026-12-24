@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { QuestionReview } from "@/components/QuestionReview";
 
 type Stats = {
   registeredAccounts: number;
@@ -76,85 +77,81 @@ export default function AdminPage() {
 
   if (!stats) {
     return (
-      <div>
-        <h1 style={{ fontSize: 28 }}>Statistik pengelola</h1>
-        <p className="muted">Halaman ini untuk melihat akun terdaftar, pengunjung unik, dan sisa kredit. Bukan untuk publik.</p>
-        <form className="card" onSubmit={login} style={{ display: "grid", gap: 10 }}>
-          <input className="field" type="password" placeholder="Password admin" value={password} onChange={(e) => setPassword(e.target.value)} />
-          <button className="btn">Buka statistik</button>
-          {error ? <p style={{ color: "#b42318" }}>{error}</p> : null}
+      <div className="narrow">
+        <h1>Pengelola</h1>
+        <form className="form" onSubmit={login}>
+          <label htmlFor="admin">Password admin</label>
+          <input id="admin" className="field" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <div className="actions"><button className="btn">Buka statistik</button></div>
+          {error ? <p className="error" role="alert">{error}</p> : null}
         </form>
       </div>
     );
   }
 
   const credits = stats.credits;
+  const table = (rows: [string, string | number][]) => (
+    <table className="table">
+      <tbody>
+        {rows.map(([label, value]) => <tr key={label}><th scope="row">{label}</th><td>{value}</td></tr>)}
+      </tbody>
+    </table>
+  );
 
   return (
-    <div>
-      <h1 style={{ fontSize: 28 }}>Statistik</h1>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-        {[
+    <div className="narrow">
+      <h1>Pengelola</h1>
+      <section className="block">
+        <h2>Pengunjung</h2>
+        {table([
           ["Akun terdaftar", stats.registeredAccounts],
           ["Pengunjung unik", stats.uniqueVisitors],
           ["Aktif 24 jam", stats.activeVisitors1d],
           ["Aktif 7 hari", stats.activeVisitors7d],
-        ].map(([label, value]) => (
-          <div key={String(label)} className="card">
-            <div className="muted" style={{ fontSize: 12 }}>{label}</div>
-            <div style={{ fontSize: 28, fontWeight: 800 }}>{value}</div>
-          </div>
-        ))}
-      </div>
+        ])}
+      </section>
 
-      <div className="card" style={{ marginTop: 10 }}>
-        <h2 style={{ fontSize: 18, marginTop: 0 }}>Kredit Mindcase</h2>
-        <p>Terpakai hari ini: ${credits.spentTodayUsd.toFixed(4)}</p>
-        <p>Sisa batas hari ini: ${credits.remainingTodayUsd.toFixed(4)} dari ${credits.settings.dailyBudgetUsd.toFixed(2)}</p>
-        <p>Terpakai total tercatat: ${credits.spentTotalUsd.toFixed(4)}</p>
-        <p>Sisa dari anggaran ${credits.settings.creditBudgetUsd.toFixed(0)}: ${credits.remainingCreditUsd.toFixed(4)}</p>
-        <p>Saldo langsung Mindcase: {credits.liveBalanceUsd === null ? "belum terbaca" : `$${credits.liveBalanceUsd.toFixed(4)}`}</p>
-        <p>Status: {credits.settings.killSwitch ? "pencarian baru dimatikan" : credits.blockedReason ? `dijeda (${credits.blockedReason})` : "pencarian baru boleh jalan"}</p>
-        <p>Cache jawaban: {stats.answerCacheCount} · cache hit API: {stats.cacheHits}</p>
-        <label className="muted" style={{ display: "block", marginTop: 8 }}>
-          Batas belanja harian (USD)
-          <input className="field" value={budget} onChange={(e) => setBudget(e.target.value)} />
-        </label>
-        <button className="btn" style={{ width: "100%", marginTop: 8 }} onClick={() => saveCredits(credits.settings.killSwitch)}>
-          Simpan batas harian
-        </button>
-        <button
-          className="btn btn-ghost"
-          style={{ width: "100%", marginTop: 8 }}
-          onClick={() => saveCredits(!credits.settings.killSwitch)}
-        >
-          {credits.settings.killSwitch ? "Nyalakan lagi pencarian Mindcase" : "Matikan pencarian Mindcase"}
-        </button>
-        {error ? <p style={{ color: "#b42318" }}>{error}</p> : null}
-      </div>
+      <section className="block">
+        <h2>Kredit Mindcase</h2>
+        {table([
+          ["Status", credits.settings.killSwitch ? "Dimatikan" : credits.blockedReason ? `Dijeda (${credits.blockedReason})` : "Boleh jalan"],
+          ["Kunci Mindcase", stats.mindcaseLive ? "Terpasang" : "Belum ada"],
+          ["Perangkum AI", stats.llmReady ? "Kunci terpasang" : "Belum ada"],
+          ["Terpakai hari ini", `$${credits.spentTodayUsd.toFixed(4)}`],
+          ["Sisa batas hari ini", `$${credits.remainingTodayUsd.toFixed(4)}`],
+          ["Terpakai total", `$${credits.spentTotalUsd.toFixed(4)}`],
+          [`Sisa dari anggaran $${credits.settings.creditBudgetUsd.toFixed(0)}`, `$${credits.remainingCreditUsd.toFixed(4)}`],
+          ["Saldo di Mindcase", credits.liveBalanceUsd === null ? "Belum terbaca" : `$${credits.liveBalanceUsd.toFixed(4)}`],
+          ["Jawaban tersimpan", stats.answerCacheCount],
+          ["Pencarian yang dihemat", stats.cacheHits],
+        ])}
+        <div className="form">
+          <label htmlFor="batas">Batas belanja harian (USD)</label>
+          <input id="batas" className="field" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} />
+          <div className="actions">
+            <button className="btn" onClick={() => saveCredits(credits.settings.killSwitch)}>Simpan batas</button>
+            <button className="btn btn-line" onClick={() => saveCredits(!credits.settings.killSwitch)}>
+              {credits.settings.killSwitch ? "Nyalakan pencarian" : "Matikan pencarian"}
+            </button>
+          </div>
+          {error ? <p className="error" role="alert">{error}</p> : null}
+        </div>
+      </section>
 
-      <div className="card" style={{ marginTop: 10 }}>
-        <p>Mindcase: {stats.mindcaseLive ? "kunci terpasang" : "mode contoh"}</p>
-        <p>Perangkum AI: {stats.llmReady ? "siap" : "belum, jawaban disusun dari cuplikan"}</p>
-      </div>
-      <div className="card" style={{ marginTop: 10 }}>
-        <h2 style={{ fontSize: 18, marginTop: 0 }}>Kejadian</h2>
-        {stats.events.map((event) => (
-          <div key={event.kind} style={{ display: "flex", justifyContent: "space-between" }}>
-            <span>{event.kind}</span>
-            <strong>{event.count}</strong>
-          </div>
-        ))}
-      </div>
-      <div className="card" style={{ marginTop: 10 }}>
-        <h2 style={{ fontSize: 18, marginTop: 0 }}>Akun terbaru</h2>
-        {stats.recentAccounts.map((account) => (
-          <div key={account.email} style={{ marginBottom: 8 }}>
-            <strong>{account.name}</strong>
-            <div className="muted" style={{ fontSize: 13 }}>{account.email}</div>
-          </div>
-        ))}
-      </div>
+      <QuestionReview />
+
+      <section className="block">
+        <h2>Kejadian</h2>
+        {table(stats.events.map((event) => [event.kind, event.count]))}
+      </section>
+      <section className="block">
+        <h2>Akun terbaru</h2>
+        <ul className="rows">
+          {stats.recentAccounts.map((account) => (
+            <li key={account.email}><h3>{account.name}</h3><p className="small muted">{account.email}</p></li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

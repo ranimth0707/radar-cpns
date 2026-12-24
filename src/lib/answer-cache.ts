@@ -4,10 +4,17 @@ import { normalizeText, similarity, tokensOf } from "./faq";
 
 const TTL_SECONDS = 60 * 60 * 24 * 7;
 
-export async function rememberAnswer(kind: "ask" | "cek", text: string, payload: unknown): Promise<void> {
+// Naikkan versinya kalau aturan jawaban berubah, supaya jawaban lama tidak dipakai lagi.
+export type AnswerKind = "ask-v2" | "cek-v3";
+
+function answerId(kind: AnswerKind, text: string): string {
+  return sha256(`${kind}:${normalizeText(text)}`);
+}
+
+export async function rememberAnswer(kind: AnswerKind, text: string, payload: unknown): Promise<void> {
   const normalized = normalizeText(text).slice(0, 500);
   if (normalized.length < 6) return;
-  const id = sha256(`${kind}:${normalized}`);
+  const id = answerId(kind, text);
   const expires = new Date(Date.now() + TTL_SECONDS * 1000).toISOString();
   await sql(
     `insert into answer_cache (id, kind, normalized, tokens, payload, expires_at)
@@ -17,23 +24,29 @@ export async function rememberAnswer(kind: "ask" | "cek", text: string, payload:
   );
 }
 
+export async function findExactAnswer<T>(
+  kind: AnswerKind,
+  text: string,
+): Promise<{ payload: T; score: number } | null> {
+  const exact = await sql<{ payload: string }>(
+    "select payload from answer_cache where id = $1 and expires_at > now()",
+    [answerId(kind, text)],
+  );
+  if (!exact[0]) return null;
+  try {
+    return { payload: JSON.parse(exact[0].payload) as T, score: 1 };
+  } catch {
+    return null;
+  }
+}
+
 export async function findSimilarAnswer<T>(
-  kind: "ask" | "cek",
+  kind: AnswerKind,
   text: string,
   threshold = 0.72,
 ): Promise<{ payload: T; score: number } | null> {
-  const normalized = normalizeText(text).slice(0, 500);
-  const exact = await sql<{ payload: string }>(
-    "select payload from answer_cache where id = $1 and expires_at > now()",
-    [sha256(`${kind}:${normalized}`)],
-  );
-  if (exact[0]) {
-    try {
-      return { payload: JSON.parse(exact[0].payload) as T, score: 1 };
-    } catch {
-      return null;
-    }
-  }
+  const exact = await findExactAnswer<T>(kind, text);
+  if (exact) return exact;
 
   const rows = await sql<{ normalized: string; payload: string }>(
     "select normalized, payload from answer_cache where kind = $1 and expires_at > now() order by created_at desc limit 200",

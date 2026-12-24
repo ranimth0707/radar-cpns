@@ -1,5 +1,5 @@
 import { PASSING } from "./timeline";
-import { QUESTIONS, type Question } from "./questions";
+import type { Question } from "./questions";
 
 export type AnswerMap = Record<string, string>;
 
@@ -8,8 +8,7 @@ function project(raw: number, maxRaw: number, maxScore: number): number {
   return Math.round((raw / maxRaw) * maxScore);
 }
 
-export function scoreAttempt(mode: "sample" | "full", answers: AnswerMap) {
-  const set = mode === "sample" ? QUESTIONS.filter((q) => q.sample) : QUESTIONS;
+export function scoreAttempt(set: Question[], answers: AnswerMap) {
   const bySection = (section: Question["section"]) => set.filter((q) => q.section === section);
 
   const twkQs = bySection("TWK");
